@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Teacher QR Generator</title>
+  <script src="https://cdn.jsdelivr.net/npm/qrcodejs/qrcode.min.js"></script>
+  <style>
+    body { font-family: Arial, sans-serif; background: #f5f7fa; margin: 20px; }
+    h1 { text-align: center; color: #2c3e50; }
+    .container { max-width: 900px; margin: auto; }
+    .card { background: white; padding: 20px; margin-bottom: 20px; border-radius: 10px; box-shadow: 0 2px 6px rgba(0,0,0,0.15); }
+    input { padding: 8px; margin: 5px 0; width: 100%; border: 1px solid #ccc; border-radius: 5px; }
+    button { padding: 8px 14px; margin: 5px; border: none; border-radius: 6px; cursor: pointer; font-weight: 600; }
+    .btn-primary { background: #3498db; color: white; }
+    .btn-danger { background: #e74c3c; color: white; }
+    .btn-outline { border: 1px solid #3498db; background: transparent; color: #3498db; }
+    .teachers-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 15px; }
+    .teacher-card { padding: 15px; border: 1px solid #ddd; border-radius: 8px; background: #fff; text-align: center; }
+    .teacher-name { font-weight: bold; margin-bottom: 5px; }
+    .teacher-id { color: gray; font-size: 0.9em; margin-bottom: 10px; }
+    canvas { margin: auto; }
+  </style>
+</head>
+<body>
+<div class="container">
+  <h1>Teacher QR Generator</h1>
+
+  <!-- Add Teacher Section -->
+  <div class="card">
+    <h2>Add New Teacher</h2>
+    <input type="text" id="id" placeholder="Teacher ID">
+    <input type="text" id="name" placeholder="Teacher Name">
+    <button class="btn-primary" onclick="addTeacher()">Add Teacher</button>
+  </div>
+
+  <!-- Teacher List -->
+  <div class="card">
+    <h2>All Teachers</h2>
+    <div id="teachers" class="teachers-list"></div>
+  </div>
+</div>
+
+<script>
+  const DB_KEY = "teachers_qr_data";
+  let teachers = [];
+
+  // Load teachers on startup
+  window.onload = () => {
+    const stored = localStorage.getItem(DB_KEY);
+    teachers = stored ? JSON.parse(stored) : [];
+    renderTeachers();
+  };
+
+  // Save teachers to localStorage
+  function saveTeachers() {
+    localStorage.setItem(DB_KEY, JSON.stringify(teachers));
+  }
+
+  // Add new teacher
+  function addTeacher() {
+    const id = document.getElementById("id").value.trim();
+    const name = document.getElementById("name").value.trim();
+
+    if (!id || !name) {
+      alert("Please enter both ID and Name");
+      return;
+    }
+
+    // Check duplicate ID
+    const existing = teachers.find(t => t.id === id);
+    if (existing) {
+      alert("Teacher with this ID already exists!");
+      return;
+    }
+
+    const qrData = JSON.stringify({ id, name });
+    const teacher = { id, name, qr_data: qrData };
+    teachers.push(teacher);
+    saveTeachers();
+    renderTeachers();
+
+    // clear input
+    document.getElementById("id").value = "";
+    document.getElementById("name").value = "";
+  }
+
+  // Delete teacher
+  function deleteTeacher(id) {
+    if (!confirm("Delete this teacher?")) return;
+    teachers = teachers.filter(t => t.id !== id);
+    saveTeachers();
+    renderTeachers();
+  }
+
+  // Render teacher list
+  function renderTeachers() {
+    const container = document.getElementById("teachers");
+    container.innerHTML = "";
+
+    if (teachers.length === 0) {
+      container.innerHTML = "<p>No teachers added yet.</p>";
+      return;
+    }
+
+    teachers.forEach(t => {
+      const card = document.createElement("div");
+      card.className = "teacher-card";
+
+      card.innerHTML = `
+        <div class="teacher-name">${t.name}</div>
+        <div class="teacher-id">ID: ${t.id}</div>
+        <div id="qr-${t.id}"></div>
+        <button class="btn-danger" onclick="deleteTeacher('${t.id}')">Delete</button>
+      `;
+
+      container.appendChild(card);
+
+      // Generate QR code inside each card
+      new QRCode(document.getElementById(`qr-${t.id}`), {
+        text: t.qr_data,
+        width: 120,
+        height: 120
+      });
+    });
+  }
+</script>
+</body>
+</html>

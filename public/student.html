@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Student View - Teacher Tracker</title>
+  <style>
+    :root {
+      --primary: #3498db;
+      --secondary: #2c3e50;
+      --success: #2ecc71;
+      --danger: #e74c3c;
+      --gray: #95a5a6;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      line-height: 1.6;
+      color: #333;
+      background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+      min-height: 100vh; padding: 20px;
+    }
+    .container { max-width: 1200px; margin: 0 auto; padding: 20px; }
+    header { text-align: center; margin-bottom: 30px; padding: 20px; background: white; border-radius: 10px; box-shadow: 0 4px 6px rgba(0,0,0,0.1);}
+    h1 { color: var(--secondary); margin-bottom: 10px; }
+    .subtitle { color: var(--gray); font-size: 1.1rem; }
+    .teacher-table { width: 100%; border-collapse: collapse; background: white; border-radius: 10px; overflow: hidden; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
+    .teacher-table th { background-color: var(--secondary); color: white; padding: 15px; text-align: left; }
+    .teacher-table td { padding: 15px; border-bottom: 1px solid #eee; }
+    .teacher-table tr:last-child td { border-bottom: none; }
+    .teacher-table tr:hover { background-color: #f9f9f9; }
+    .status-dot { height: 10px; width: 10px; border-radius: 50%; display: inline-block; margin-right: 5px; }
+    .status-active { background-color: var(--success); }
+    .status-inactive { background-color: var(--danger); }
+    .location-icon { margin-right: 5px; }
+    .last-updated { text-align: right; margin-top: 15px; color: var(--gray); font-size: 0.9rem; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>Student View</h1>
+      <p class="subtitle">See where teachers are currently located</p>
+    </header>
+
+    <table class="teacher-table" id="teacherTable">
+      <thead>
+        <tr>
+          <th>Status</th>
+          <th>Teacher Name</th>
+          <th>Teacher ID</th>
+          <th>Current Location</th>
+          <th>Last Seen</th>
+        </tr>
+      </thead>
+      <tbody id="teacherTableBody">
+        <tr><td colspan="5" style="text-align: center; padding: 20px;">No teacher data available</td></tr>
+      </tbody>
+    </table>
+    <div class="last-updated" id="lastUpdated"></div>
+  </div>
+
+  <script>
+    function updateStudentView() {
+      const tableBody = document.getElementById("teacherTableBody");
+      const lastUpdated = document.getElementById("lastUpdated");
+
+      const savedHistory = localStorage.getItem("scanHistory");
+      if (!savedHistory) {
+        tableBody.innerHTML = '<tr><td colspan="5" style="text-align: center; padding: 20px;">No teacher data available</td></tr>';
+        lastUpdated.textContent = "";
+        return;
+      }
+
+      const scanHistory = JSON.parse(savedHistory);
+
+      // ✅ Deduplicate: keep the latest record for each teacher
+      const latestRecords = {};
+      scanHistory.forEach(record => {
+        latestRecords[record.teacherId] = record;
+      });
+
+      const records = Object.values(latestRecords);
+
+      if (records.length === 0) {
+        tableBody.innerHTML = '<tr><td colspan="5" style="text-align: center; padding: 20px;">No teacher data available</td></tr>';
+        lastUpdated.textContent = "";
+        return;
+      }
+
+      tableBody.innerHTML = '';
+      records.forEach(record => {
+        const now = new Date();
+        const lastSeen = new Date(record.timestamp);
+        const diffSec = Math.floor((now - lastSeen) / 1000);
+        const status = diffSec < 300 ? "Active" : "Inactive"; // active if < 5 min
+
+        const row = document.createElement("tr");
+        row.innerHTML = `
+          <td><span class="status-dot ${status === "Active" ? "status-active" : "status-inactive"}"></span>${status}</td>
+          <td>${record.teacherName}</td>
+          <td>${record.teacherId}</td>
+          <td><span class="location-icon">📍</span>${record.location}</td>
+          <td>${lastSeen.toLocaleString()}<br><small>(${diffSec} seconds ago)</small></td>
+        `;
+        tableBody.appendChild(row);
+      });
+
+      lastUpdated.textContent = "Last updated: " + new Date().toLocaleTimeString();
+    }
+
+    setInterval(updateStudentView, 5000);
+    updateStudentView();
+  </script>
+</body>
+</html>
